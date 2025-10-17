@@ -45,9 +45,9 @@ function App() {
               />
 
               {/* KYC Admin Routes */}
-              <Route path="/kyc-login" element={<KYCLogin />} />
+              <Route path="/" element={<KYCLogin />} />
               <Route
-                path="/kyc-review"
+                path="*"
                 element={
                   <KYCProtectedRoute>
                     <KYCReview />
@@ -56,8 +56,8 @@ function App() {
               />
 
               {/* Default Routes */}
-              <Route path="/" element={<Navigate to="/dashboard" />} />
-              <Route path="*" element={<Navigate to="/dashboard" />} />
+              <Route path="/dashboard" element={<Navigate to="/dashboard" />} />
+              <Route path="/dashboard" element={<Navigate to="/dashboard" />} />
             </Routes>
           </div>
         </Router>
