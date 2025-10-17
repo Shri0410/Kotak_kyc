@@ -4,6 +4,8 @@ import axios from "axios";
 import config from "../config";
 import "./KYCReview.css";
 
+const PLACEHOLDER_IMG = "https://via.placeholder.com/400x250?text=No+Image";
+
 const KYCReview = () => {
   const { kycUser, kycLogout } = useKYCAuth();
   const [applications, setApplications] = useState([]);
@@ -17,6 +19,16 @@ const KYCReview = () => {
   useEffect(() => {
     fetchKYCApplications();
   }, []);
+
+  const SafeImage = ({ src, alt, className }) => {
+    const [imgSrc, setImgSrc] = useState(src);
+
+    const handleError = () => setImgSrc(PLACEHOLDER_IMG);
+
+    return (
+      <img src={imgSrc} alt={alt} onError={handleError} className={className} />
+    );
+  };
 
   const fetchKYCApplications = async () => {
     try {
@@ -138,16 +150,7 @@ const KYCReview = () => {
 
   const fetchApplicationDetails = async (applicationId) => {
     try {
-      setError("");
       const token = localStorage.getItem("kyc_token");
-
-      // For mock applications, use mock data
-      if (applicationId.startsWith("mock-")) {
-        const mockApp = applications.find((app) => app.id === applicationId);
-        setSelectedApplication(mockApp);
-        return;
-      }
-
       const response = await axios.get(
         `${config.API_BASE}/api/kyc-applications/${applicationId}`,
         {
@@ -159,18 +162,40 @@ const KYCReview = () => {
         }
       );
 
-      console.log("✅ Application details:", response.data);
-      setSelectedApplication(response.data.application);
+      const appData = response.data.application;
+
+      if (!appData) {
+        console.error("No application data found.");
+        return;
+      }
+
+      // Normalize data for the component
+      const normalizedApp = {
+        id: appData.id,
+        personalInfo: {
+          firstName: appData.first_name || "",
+          middleName: appData.middle_name || "",
+          lastName: appData.last_name || "",
+          email: appData.email || "",
+          mobileNumber: appData.mobile_number || "",
+          alternateNumber: appData.alternate_number || "",
+        },
+        status: appData.status || "",
+        submittedAt: appData.submitted_at || "",
+        approvedAt: appData.approved_at || "",
+        // FIX: Ensure 'url' property matches rendering
+        documents: (appData.documents || []).map((doc) => ({
+          id: doc.id,
+          documentType: doc.document_type,
+          url: doc.file_path
+            ? `${config.API_BASE}/${doc.file_path}` // real backend URL
+            : "", // fallback
+        })),
+      };
+
+      setSelectedApplication(normalizedApp);
     } catch (error) {
       console.error("Error fetching application details:", error);
-
-      // If real API fails, try to find in current applications
-      const existingApp = applications.find((app) => app.id === applicationId);
-      if (existingApp) {
-        setSelectedApplication(existingApp);
-      } else {
-        setError("Failed to load application details.");
-      }
     }
   };
 
@@ -461,6 +486,7 @@ const KYCReview = () => {
           </div>
 
           {/* Application Details */}
+          {/* Application Details */}
           <div className="kyc-details-section">
             {selectedApplication ? (
               <div className="kyc-application-detail-view">
@@ -477,109 +503,132 @@ const KYCReview = () => {
                   )}
                 </div>
 
-                {/* Personal Information */}
-                <div className="kyc-detail-section">
-                  <h3>Personal Information</h3>
-                  <div className="kyc-detail-grid">
-                    <div className="kyc-detail-item">
-                      <label>First Name:</label>
-                      <span>{selectedApplication.personalInfo.firstName}</span>
-                    </div>
-                    <div className="kyc-detail-item">
-                      <label>Middle Name:</label>
-                      <span>
-                        {selectedApplication.personalInfo.middleName || "N/A"}
-                      </span>
-                    </div>
-                    <div className="kyc-detail-item">
-                      <label>Last Name:</label>
-                      <span>{selectedApplication.personalInfo.lastName}</span>
-                    </div>
-                    <div className="kyc-detail-item">
-                      <label>Mobile Number:</label>
-                      <span>
-                        {selectedApplication.personalInfo.mobileNumber}
-                      </span>
-                    </div>
-                    <div className="kyc-detail-item">
-                      <label>Alternate Number:</label>
-                      <span>
-                        {selectedApplication.personalInfo.alternateNumber ||
-                          "N/A"}
-                      </span>
-                    </div>
-                    <div className="kyc-detail-item">
-                      <label>Email:</label>
-                      <span>{selectedApplication.personalInfo.email}</span>
-                    </div>
-                  </div>
-                </div>
+                {/* Safe destructuring */}
+                {(() => {
+                  const personalInfo = selectedApplication?.personalInfo || {};
+                  const documents = selectedApplication?.documents || [];
 
-                {/* Document Previews */}
-                <div className="kyc-detail-section">
-                  <h3>Uploaded Documents</h3>
-                  <div className="kyc-documents-grid">
-                    {Object.entries(mockDocumentImages).map(
-                      ([key, imageUrl]) => (
-                        <div key={key} className="kyc-document-item">
-                          <label>{documentLabels[key]}</label>
-                          <div
-                            className="kyc-document-preview"
-                            onClick={() =>
-                              openImagePopup(imageUrl, documentLabels[key])
-                            }
-                          >
-                            <img
-                              src={imageUrl}
-                              alt={documentLabels[key]}
-                              className="document-thumbnail"
-                            />
-                            <div className="document-overlay">
-                              <span className="view-text">Click to View</span>
-                            </div>
+                  return (
+                    <>
+                      {/* Personal Information */}
+                      <div className="kyc-detail-section">
+                        <h3>Personal Information</h3>
+                        <div className="kyc-detail-grid">
+                          <div className="kyc-detail-item">
+                            <label>First Name:</label>
+                            <span>{personalInfo.firstName || "N/A"}</span>
+                          </div>
+                          <div className="kyc-detail-item">
+                            <label>Middle Name:</label>
+                            <span>{personalInfo.middleName || "N/A"}</span>
+                          </div>
+                          <div className="kyc-detail-item">
+                            <label>Last Name:</label>
+                            <span>{personalInfo.lastName || "N/A"}</span>
+                          </div>
+                          <div className="kyc-detail-item">
+                            <label>Mobile Number:</label>
+                            <span>{personalInfo.mobileNumber || "N/A"}</span>
+                          </div>
+                          <div className="kyc-detail-item">
+                            <label>Alternate Number:</label>
+                            <span>{personalInfo.alternateNumber || "N/A"}</span>
+                          </div>
+                          <div className="kyc-detail-item">
+                            <label>Email:</label>
+                            <span>{personalInfo.email || "N/A"}</span>
                           </div>
                         </div>
-                      )
-                    )}
-                  </div>
-                </div>
-
-                {/* Application Status */}
-                <div className="kyc-detail-section">
-                  <h3>Application Status</h3>
-                  <div className="kyc-status-info">
-                    <div className="kyc-status-item">
-                      <label>Application ID:</label>
-                      <span>{selectedApplication.id}</span>
-                    </div>
-                    <div className="kyc-status-item">
-                      <label>Status:</label>
-                      <span
-                        className={`kyc-status-text ${selectedApplication.status}`}
-                      >
-                        {selectedApplication.status.toUpperCase()}
-                      </span>
-                    </div>
-                    <div className="kyc-status-item">
-                      <label>Submitted:</label>
-                      <span>
-                        {new Date(
-                          selectedApplication.submittedAt
-                        ).toLocaleString()}
-                      </span>
-                    </div>
-                    {selectedApplication.approvedAt && (
-                      <div className="kyc-status-item">
-                        <label>Approved:</label>
-                        <span>
-                          {new Date(
-                            selectedApplication.approvedAt
-                          ).toLocaleString()}
-                        </span>
                       </div>
-                    )}
-                  </div>
-                </div>
+
+                      {/* Uploaded Documents */}
+                      <div className="kyc-detail-section">
+                        <h3>Uploaded Documents</h3>
+                        <div className="kyc-documents-grid">
+                          {documents.length > 0 ? (
+                            documents.map((doc) => {
+                              const docLabel =
+                                documentLabels[doc.documentType] ||
+                                doc.file_name ||
+                                "Document";
+                              const docUrl =
+                                doc.url ||
+                                mockDocumentImages[doc.documentType] ||
+                                PLACEHOLDER_IMG;
+
+                              return (
+                                <div
+                                  key={doc.documentType}
+                                  className="kyc-document-item"
+                                >
+                                  <label>{docLabel}</label>
+                                  <div
+                                    className="kyc-document-preview"
+                                    onClick={() =>
+                                      openImagePopup(docUrl, docLabel)
+                                    }
+                                  >
+                                    <SafeImage
+                                      src={docUrl}
+                                      alt={docLabel}
+                                      className="document-thumbnail"
+                                    />
+                                    <div className="document-overlay">
+                                      <span className="view-text">
+                                        Click to View
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <p>No documents uploaded for this application.</p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Application Status */}
+                      <div className="kyc-detail-section">
+                        <h3>Application Status</h3>
+                        <div className="kyc-status-info">
+                          <div className="kyc-status-item">
+                            <label>Application ID:</label>
+                            <span>{selectedApplication.id}</span>
+                          </div>
+                          <div className="kyc-status-item">
+                            <label>Status:</label>
+                            <span
+                              className={`kyc-status-text ${selectedApplication.status}`}
+                            >
+                              {selectedApplication.status.toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="kyc-status-item">
+                            <label>Submitted:</label>
+                            <span>
+                              {selectedApplication.submittedAt
+                                ? new Date(
+                                    selectedApplication.submittedAt
+                                  ).toLocaleString()
+                                : "N/A"}
+                            </span>
+                          </div>
+                          {selectedApplication.approvedAt && (
+                            <div className="kyc-status-item">
+                              <label>Approved:</label>
+                              <span>
+                                {new Date(
+                                  selectedApplication.approvedAt
+                                ).toLocaleString()}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <div className="kyc-no-selection">

@@ -4,6 +4,8 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const nodemailer = require("nodemailer");
 const multer = require("multer");
+const path = require("path");
+const fs = require("fs");
 const { v4: uuidv4 } = require("uuid");
 const { pool, initializeDatabase } = require("./database");
 require("dotenv").config();
@@ -15,23 +17,20 @@ const PORT = process.env.PORT || 5000;
 initializeDatabase();
 
 // Configure multer for file uploads
-const storage = multer.memoryStorage();
-const upload = multer({
-  storage: storage,
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
-  },
-  fileFilter: (req, file, cb) => {
-    if (
-      file.mimetype.startsWith("image/") ||
-      file.mimetype === "application/pdf"
-    ) {
-      cb(null, true);
-    } else {
-      cb(new Error("Only images and PDF files are allowed!"), false);
-    }
+const uploadDir = path.join(__dirname, "uploads");
+if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadDir),
+  filename: (req, file, cb) => {
+    const uniqueName = `${Date.now()}-${file.originalname}`;
+    cb(null, uniqueName);
   },
 });
+
+const upload = multer({ storage });
+// Serve static uploaded files
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Middleware - Simple CORS configuration
 app.use(cors());
@@ -381,9 +380,6 @@ app.post(
     try {
       await connection.beginTransaction();
 
-      console.log("📝 KYC Submission received - Body:", req.body);
-      console.log("📁 Files received:", Object.keys(req.files));
-
       const {
         firstName,
         middleName,
@@ -393,7 +389,6 @@ app.post(
         email,
       } = req.body;
 
-      // Validation
       if (!firstName || !lastName || !mobileNumber || !email) {
         return res.status(400).json({
           message:
@@ -401,28 +396,13 @@ app.post(
         });
       }
 
-      if (!/^\d{10}$/.test(mobileNumber)) {
-        return res
-          .status(400)
-          .json({ message: "Mobile number must be 10 digits" });
-      }
-
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        return res.status(400).json({ message: "Invalid email format" });
-      }
-
-      // Check if user exists in database
       const [users] = await connection.execute(
         "SELECT id FROM users WHERE id = ?",
         [req.user.userId]
       );
+      if (users.length === 0)
+        return res.status(404).json({ message: "User not found" });
 
-      if (users.length === 0) {
-        return res.status(404).json({ message: "User not found in database" });
-      }
-
-      // Check files
       const requiredFiles = [
         "aadhaarFront",
         "aadhaarBack",
@@ -431,11 +411,11 @@ app.post(
         "biometricMachine",
         "civilScore",
       ];
-      for (const fileField of requiredFiles) {
-        if (!req.files || !req.files[fileField]) {
+      for (const field of requiredFiles) {
+        if (!req.files || !req.files[field]) {
           return res
             .status(400)
-            .json({ message: `Required document missing: ${fileField}` });
+            .json({ message: `Required document missing: ${field}` });
         }
       }
 
@@ -443,12 +423,11 @@ app.post(
 
       // Insert KYC application
       await connection.execute(
-        `INSERT INTO kyc_applications 
-         (id, user_id, first_name, middle_name, last_name, mobile_number, alternate_number, email, status) 
+        `INSERT INTO kyc_applications (id, user_id, first_name, middle_name, last_name, mobile_number, alternate_number, email, status) 
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
         [
           applicationId,
-          req.user.userId, // This should now exist in database
+          req.user.userId,
           firstName,
           middleName || "",
           lastName,
@@ -458,7 +437,7 @@ app.post(
         ]
       );
 
-      // Save documents to database
+      // Save documents with file paths
       const documentTypes = {
         aadhaarFront: "aadhaar_front",
         aadhaarBack: "aadhaar_back",
@@ -470,17 +449,15 @@ app.post(
 
       for (const [fieldName, docType] of Object.entries(documentTypes)) {
         const file = req.files[fieldName][0];
-
         await connection.execute(
-          `INSERT INTO kyc_documents 
-           (id, application_id, document_type, file_name, file_data, mime_type, file_size) 
+          `INSERT INTO kyc_documents (id, application_id, document_type, file_name, file_path, mime_type, file_size) 
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [
             uuidv4(),
             applicationId,
             docType,
             file.originalname,
-            file.buffer,
+            `uploads/${file.filename}`,
             file.mimetype,
             file.size,
           ]
@@ -488,39 +465,59 @@ app.post(
       }
 
       await connection.commit();
-
-      console.log("✅ KYC Application Submitted to Database:", {
-        id: applicationId,
-        name: `${firstName} ${lastName}`,
-        email: email,
-        documents: Object.keys(req.files).length,
-      });
-
       res.status(201).json({
-        message: "KYC application submitted successfully",
-        applicationId: applicationId,
+        message: "KYC submitted successfully",
+        applicationId,
         status: "pending",
       });
     } catch (error) {
       await connection.rollback();
-      console.error("💥 KYC submission error:", error);
-
-      if (error.code === "ER_NO_REFERENCED_ROW_2") {
-        return res.status(400).json({
-          message:
-            "User account not found. Please register again or contact support.",
-        });
-      }
-
-      res.status(500).json({
-        message: "Failed to submit KYC application",
-        error: error.message,
-      });
+      console.error(error);
+      res
+        .status(500)
+        .json({ message: "Failed to submit KYC", error: error.message });
     } finally {
       connection.release();
     }
   }
 );
+
+app.get("/api/kyc-applications/:id", authenticateToken, async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const [applications] = await connection.execute(
+      "SELECT * FROM kyc_applications WHERE id = ?",
+      [req.params.id]
+    );
+
+    if (!applications.length)
+      return res.status(404).json({ message: "Application not found" });
+
+    const application = applications[0];
+
+    const [docs] = await connection.execute(
+      "SELECT id, document_type, file_name, file_path FROM kyc_documents WHERE application_id = ?",
+      [req.params.id]
+    );
+
+    // Convert file paths to full URLs
+    const documents = docs.map((doc) => ({
+      ...doc,
+      url: `${req.protocol}://${req.get("host")}/${doc.file_path}`,
+    }));
+
+    // Merge documents inside application
+    res.json({ application: { ...application, documents } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      message: "Failed to fetch application details",
+      error: error.message,
+    });
+  } finally {
+    connection.release();
+  }
+});
 
 app.get("/api/kyc-applications", authenticateToken, async (req, res) => {
   try {
