@@ -45,7 +45,7 @@ function App() {
               />
 
               {/* KYC Admin Routes */}
-              <Route path="/" element={<KYCLogin />} />
+              <Route path="/kyc-login" element={<KYCLogin />} />
               <Route
                 path="*"
                 element={
