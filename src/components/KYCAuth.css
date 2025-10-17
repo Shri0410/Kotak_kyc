@@ -1,0 +1,446 @@
+/* KYCAuth.css - Professional KYC Admin Login Styling */
+.kyc-auth-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1e3a8a 0%, #3730a3 100%);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.kyc-auth-container::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><polygon fill="rgba(255,255,255,0.05)" points="0,1000 1000,0 1000,1000"/></svg>');
+  background-size: cover;
+}
+
+.kyc-auth-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  padding: 3rem;
+  border-radius: 20px;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.2);
+  width: 100%;
+  max-width: 450px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  position: relative;
+  z-index: 1;
+  animation: slideUp 0.6s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kyc-auth-header {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.kyc-auth-header h1 {
+  color: #1e3a8a;
+  font-size: 2rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, #1e3a8a 0%, #3730a3 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.kyc-auth-header p {
+  color: #64748b;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+/* Form Styles */
+.kyc-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.kyc-form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.kyc-form-group label {
+  color: #374151;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.kyc-form-group label::after {
+  content: "*";
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.kyc-form-group input {
+  padding: 1rem 1.25rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+  background: white;
+  font-family: inherit;
+  color: #1e293b;
+}
+
+.kyc-form-group input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.kyc-form-group input:focus {
+  outline: none;
+  border-color: #1e3a8a;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.1);
+  transform: translateY(-1px);
+}
+
+/* Button Styles */
+.kyc-auth-button {
+  background: linear-gradient(135deg, #1e3a8a 0%, #3730a3 100%);
+  color: white;
+  border: none;
+  padding: 1.125rem 2rem;
+  border-radius: 10px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  margin-top: 0.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.kyc-auth-button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.5s;
+}
+
+.kyc-auth-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(30, 58, 138, 0.3);
+}
+
+.kyc-auth-button:hover::before {
+  left: 100%;
+}
+
+.kyc-auth-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Demo Section */
+.kyc-demo-section {
+  text-align: center;
+  margin: 1.5rem 0;
+}
+
+.kyc-demo-btn {
+  background: transparent;
+  color: #1e3a8a;
+  border: 2px solid #1e3a8a;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  width: 100%;
+  font-size: 0.95rem;
+}
+
+.kyc-demo-btn:hover {
+  background: #1e3a8a;
+  color: white;
+  transform: translateY(-1px);
+}
+
+/* Links Section */
+.kyc-auth-links {
+  text-align: center;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.kyc-auth-links p {
+  color: #64748b;
+  margin: 0;
+}
+
+.kyc-link {
+  color: #1e3a8a;
+  text-decoration: none;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.kyc-link::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: #1e3a8a;
+  transition: width 0.3s ease;
+}
+
+.kyc-link:hover {
+  color: #3730a3;
+}
+
+.kyc-link:hover::after {
+  width: 100%;
+}
+
+/* Error Message */
+.kyc-error-message {
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  color: #dc2626;
+  padding: 1rem 1.25rem;
+  border-radius: 10px;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 500;
+  border: 1px solid #fecaca;
+  animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+/* Demo Credentials */
+.kyc-demo-credentials {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 12px;
+  border-left: 4px solid #1e3a8a;
+}
+
+.kyc-demo-credentials h4 {
+  color: #1e3a8a;
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.kyc-demo-credentials p {
+  color: #374151;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.kyc-demo-credentials strong {
+  color: #1e3a8a;
+}
+
+.kyc-note {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: 0.75rem;
+  font-style: italic;
+  text-align: center;
+}
+
+/* Loading Animation */
+@keyframes pulse {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.kyc-auth-button:disabled {
+  animation: pulse 2s infinite;
+}
+
+/* Focus States for Accessibility */
+.kyc-form-group input:focus-visible {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
+
+.kyc-auth-button:focus-visible {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
+
+.kyc-demo-btn:focus-visible {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
+
+.kyc-link:focus-visible {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .kyc-auth-container {
+    padding: 1rem;
+  }
+
+  .kyc-auth-card {
+    padding: 2.5rem 2rem;
+    margin: 0.5rem;
+  }
+
+  .kyc-auth-header h1 {
+    font-size: 1.75rem;
+  }
+
+  .kyc-auth-header p {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .kyc-auth-card {
+    padding: 2rem 1.5rem;
+  }
+
+  .kyc-auth-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .kyc-auth-button {
+    padding: 1rem 1.5rem;
+    font-size: 1rem;
+  }
+
+  .kyc-demo-credentials {
+    padding: 1.25rem;
+  }
+
+  .kyc-demo-credentials h4 {
+    font-size: 0.95rem;
+  }
+
+  .kyc-demo-credentials p {
+    font-size: 0.85rem;
+  }
+}
+
+/* High Contrast Mode Support */
+@media (prefers-contrast: high) {
+  .kyc-auth-card {
+    background: white;
+    border: 2px solid #000;
+  }
+
+  .kyc-form-group input {
+    border: 2px solid #000;
+  }
+
+  .kyc-auth-button {
+    background: #000;
+    color: #fff;
+  }
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  .kyc-auth-card {
+    animation: none;
+  }
+
+  .kyc-auth-button::before {
+    display: none;
+  }
+
+  .kyc-auth-button:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .kyc-error-message {
+    animation: none;
+  }
+
+  .kyc-demo-btn:hover {
+    transform: none;
+  }
+
+  .kyc-form-group input:focus {
+    transform: none;
+  }
+}
+
+/* Print Styles */
+@media print {
+  .kyc-auth-container {
+    background: white !important;
+  }
+
+  .kyc-auth-card {
+    box-shadow: none !important;
+    border: 1px solid #000 !important;
+    background: white !important;
+  }
+
+  .kyc-auth-button,
+  .kyc-demo-btn {
+    background: #000 !important;
+    color: #fff !important;
+    border: 1px solid #000 !important;
+  }
+}
