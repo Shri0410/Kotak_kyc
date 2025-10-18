@@ -68,18 +68,23 @@ const kycApplications = [];
 
 const JWT_SECRET = process.env.JWT_SECRET || "dashboard-secret-key";
 
-// Mock email transporter
-const mockTransporter = {
-  sendMail: (mailOptions) => {
-    console.log("📧 Mock Email Sent:", {
-      to: mailOptions.to,
-      subject: mailOptions.subject,
-    });
-    return Promise.resolve({ messageId: "mock-message-id" });
+// Replace the mock transporter with real email configuration
+const emailTransporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS, // Use App Password, not regular password
   },
-};
+});
 
-const emailTransporter = mockTransporter;
+// Verify email configuration on startup
+emailTransporter.verify((error, success) => {
+  if (error) {
+    console.error("❌ Email configuration error:", error);
+  } else {
+    console.log("✅ Email server is ready to send messages");
+  }
+});
 
 // Test routes
 app.get("/api/test", (req, res) => {
@@ -231,6 +236,7 @@ app.post("/api/login", async (req, res) => {
 });
 
 // Forgot Password
+// Forgot Password - FIXED VERSION
 app.post("/api/forgot-password", async (req, res) => {
   try {
     const { email } = req.body;
@@ -239,7 +245,10 @@ app.post("/api/forgot-password", async (req, res) => {
       return res.status(400).json({ message: "Email is required" });
     }
 
-    const user = users.find((user) => user.email === email.toLowerCase());
+    // Find user in database
+    const [users] = await pool.execute("SELECT * FROM users WHERE email = ?", [
+      email.toLowerCase(),
+    ]);
 
     // Always return success for security
     res.json({
@@ -247,9 +256,10 @@ app.post("/api/forgot-password", async (req, res) => {
         "If an account with that email exists, a reset link has been sent",
     });
 
-    if (user) {
+    if (users.length > 0) {
+      const user = users[0];
       const resetToken = uuidv4();
-      const expiresAt = new Date(Date.now() + 3600000);
+      const expiresAt = new Date(Date.now() + 3600000); // 1 hour
 
       // Remove existing tokens for this user
       const existingTokenIndex = passwordResetTokens.findIndex(
@@ -267,25 +277,43 @@ app.post("/api/forgot-password", async (req, res) => {
 
       const resetLink = `http://localhost:3000/reset-password?token=${resetToken}`;
 
-      await emailTransporter.sendMail({
-        from: "noreply@kotakbank.com",
-        to: email,
-        subject: "Password Reset Request - Kotak Bank",
-        html: `
-          <div style="font-family: Arial, sans-serif;">
-            <h2>Password Reset Request</h2>
-            <p>Click the link below to reset your password:</p>
-            <a href="${resetLink}">Reset Password</a>
-            <p>This link will expire in 1 hour.</p>
-          </div>
-        `,
-      });
+      try {
+        await emailTransporter.sendMail({
+          from: `"Kotak Bank" <${process.env.EMAIL_USER}>`,
+          to: email,
+          subject: "Password Reset Request - Kotak Bank",
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <h2 style="color: #2563eb;">Password Reset Request</h2>
+              <p>Dear ${user.name},</p>
+              <p>You requested to reset your password for your Kotak Bank account.</p>
+              <p>Click the button below to reset your password:</p>
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${resetLink}" 
+                   style="background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">
+                  Reset Password
+                </a>
+              </div>
+              <p>This link will expire in 1 hour.</p>
+              <p style="color: #6b7280; font-size: 14px;">
+                If you didn't request this, please ignore this email. Your password will remain unchanged.
+              </p>
+              <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">
+              <p style="color: #9ca3af; font-size: 12px;">
+                This is an automated message from Kotak Bank KYC System.
+              </p>
+            </div>
+          `,
+        });
 
-      console.log("📧 Password reset email sent to:", email);
+        console.log("✅ Password reset email sent to:", email);
+      } catch (emailError) {
+        console.error("❌ Email sending failed:", emailError);
+      }
     }
   } catch (error) {
     console.error("Forgot password error:", error);
-    res.status(500).json({ message: "Failed to process request" });
+    // Don't send error response since we already sent success
   }
 });
 
@@ -620,6 +648,7 @@ app.get("/api/admin/kyc-applications", authenticateToken, async (req, res) => {
 });
 
 // KYC Admin Login (Separate from regular user login)
+// KYC Admin Login (Updated to check database)
 app.post("/api/kyc-admin/login", async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -630,26 +659,29 @@ app.post("/api/kyc-admin/login", async (req, res) => {
         .json({ message: "Email and password are required" });
     }
 
-    // Hardcoded admin credentials for demo
-    const adminCredentials = {
-      email: "admin@kotakbank.com",
-      password: "admin123", // In production, use proper hashing
-      name: "KYC Admin",
-      role: "admin",
-    };
+    // Check in database for admin user
+    const [users] = await pool.execute(
+      "SELECT * FROM users WHERE email = ? AND role = 'admin'",
+      [email.toLowerCase()]
+    );
 
-    if (
-      email !== adminCredentials.email ||
-      password !== adminCredentials.password
-    ) {
+    if (users.length === 0) {
+      return res.status(400).json({ message: "Invalid admin credentials" });
+    }
+
+    const admin = users[0];
+
+    // Verify password
+    const isMatch = await bcrypt.compare(password, admin.password);
+    if (!isMatch) {
       return res.status(400).json({ message: "Invalid admin credentials" });
     }
 
     const token = jwt.sign(
       {
-        userId: "admin-user-id",
+        userId: admin.id,
         role: "admin",
-        email: adminCredentials.email,
+        email: admin.email,
       },
       JWT_SECRET,
       {
@@ -663,9 +695,9 @@ app.post("/api/kyc-admin/login", async (req, res) => {
       message: "Admin login successful",
       token,
       user: {
-        id: "admin-user-id",
-        email: adminCredentials.email,
-        name: adminCredentials.name,
+        id: admin.id,
+        email: admin.email,
+        name: admin.name,
         role: "admin",
       },
     });
@@ -765,6 +797,256 @@ app.get("/api/routes", (req, res) => {
     "GET /api/kyc-applications",
   ];
   res.json({ message: "Available routes", routes });
+});
+
+// Admin Registration endpoint
+// Admin Registration endpoint - REMOVED ADMIN KEY
+app.post("/api/kyc-admin/register", async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const { email, password, name } = req.body;
+
+    if (!email || !password || !name) {
+      return res.status(400).json({ message: "All fields are required" });
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ message: "Invalid email format" });
+    }
+
+    if (password.length < 6) {
+      return res
+        .status(400)
+        .json({ message: "Password must be at least 6 characters" });
+    }
+
+    // Check if admin already exists in database
+    const [existingAdmins] = await connection.execute(
+      "SELECT id FROM users WHERE email = ? AND role = 'admin'",
+      [email.toLowerCase()]
+    );
+
+    if (existingAdmins.length > 0) {
+      return res.status(400).json({ message: "Admin already exists" });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const adminId = uuidv4();
+
+    // Create admin user in database
+    await connection.execute(
+      "INSERT INTO users (id, email, password, name, role) VALUES (?, ?, ?, ?, 'admin')",
+      [adminId, email.toLowerCase(), hashedPassword, name.trim()]
+    );
+
+    await connection.commit();
+
+    console.log("✅ New admin registered in database:", email);
+
+    // Generate token
+    const token = jwt.sign(
+      {
+        userId: adminId,
+        role: "admin",
+        email: email,
+      },
+      JWT_SECRET,
+      {
+        expiresIn: "24h",
+      }
+    );
+
+    res.status(201).json({
+      message: "Admin registered successfully",
+      token,
+      user: {
+        id: adminId,
+        email: email,
+        name: name,
+        role: "admin",
+      },
+    });
+  } catch (error) {
+    await connection.rollback();
+    console.error("💥 Admin register error:", error);
+    res.status(500).json({ message: "Admin registration failed" });
+  } finally {
+    connection.release();
+  }
+});
+
+// Test email endpoint
+app.post("/api/test-email", async (req, res) => {
+  try {
+    await emailTransporter.sendMail({
+      from: `"KYC Test" <${process.env.EMAIL_USER}>`,
+      to: process.env.EMAIL_USER,
+      subject: "Test Email from KYC Backend",
+      text: "This is a test email from your KYC backend server.",
+      html: "<h1>Test Email</h1><p>This is a test email from your KYC backend server.</p>",
+    });
+
+    res.json({ message: "Test email sent successfully!" });
+  } catch (error) {
+    console.error("Test email error:", error);
+    res.status(500).json({
+      message: "Failed to send test email",
+      error: error.message,
+    });
+  }
+});
+
+// Admin Forgot Password endpoint
+app.post("/api/kyc-admin/forgot-password", async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    // Check if admin exists in database
+    const [admins] = await pool.execute(
+      "SELECT id, name FROM users WHERE email = ? AND role = 'admin'",
+      [email.toLowerCase()]
+    );
+
+    // Always return success for security
+    res.json({
+      message:
+        "If an admin account with that email exists, a reset link has been sent",
+    });
+
+    if (admins.length > 0) {
+      const admin = admins[0];
+      const resetToken = uuidv4();
+      const expiresAt = new Date(Date.now() + 3600000); // 1 hour
+
+      // Remove existing tokens for this admin
+      const existingTokenIndex = passwordResetTokens.findIndex(
+        (t) => t.userId === admin.id && t.type === "admin"
+      );
+      if (existingTokenIndex > -1) {
+        passwordResetTokens.splice(existingTokenIndex, 1);
+      }
+
+      passwordResetTokens.push({
+        token: resetToken,
+        userId: admin.id,
+        type: "admin",
+        expiresAt,
+      });
+
+      const resetLink = `http://localhost:3000/kyc-reset-password?token=${resetToken}`;
+
+      try {
+        await emailTransporter.sendMail({
+          from: `"Kotak Bank KYC" <${process.env.EMAIL_USER}>`,
+          to: email,
+          subject: "Admin Password Reset Request - Kotak Bank KYC Portal",
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <h2 style="color: #dc2626;">Admin Password Reset Request</h2>
+              <p>Dear ${admin.name},</p>
+              <p>You requested to reset your admin password for the KYC Review Portal.</p>
+              <p>Click the button below to reset your password:</p>
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${resetLink}" 
+                   style="background: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">
+                  Reset Admin Password
+                </a>
+              </div>
+              <p>This link will expire in 1 hour.</p>
+              <p style="color: #6b7280; font-size: 14px;">
+                If you didn't request this, please contact system administrator immediately.
+              </p>
+              <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">
+              <p style="color: #9ca3af; font-size: 12px;">
+                This is an automated message from Kotak Bank KYC Admin System.
+              </p>
+            </div>
+          `,
+        });
+
+        console.log("✅ Admin password reset email sent to:", email);
+      } catch (emailError) {
+        console.error("❌ Admin email sending failed:", emailError);
+      }
+    }
+  } catch (error) {
+    console.error("Admin forgot password error:", error);
+    // Don't send error response since we already sent success
+  }
+});
+
+// Admin Reset Password endpoint
+app.post("/api/kyc-admin/reset-password", async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const { token, newPassword } = req.body;
+
+    if (!token || !newPassword) {
+      return res
+        .status(400)
+        .json({ message: "Token and new password are required" });
+    }
+
+    if (newPassword.length < 6) {
+      return res
+        .status(400)
+        .json({ message: "Password must be at least 6 characters long" });
+    }
+
+    const resetToken = passwordResetTokens.find(
+      (t) => t.token === token && t.type === "admin"
+    );
+
+    if (!resetToken) {
+      return res.status(400).json({ message: "Invalid or expired token" });
+    }
+
+    if (resetToken.expiresAt < new Date()) {
+      const tokenIndex = passwordResetTokens.indexOf(resetToken);
+      passwordResetTokens.splice(tokenIndex, 1);
+      return res.status(400).json({ message: "Token has expired" });
+    }
+
+    // Update admin password in database
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    const [result] = await connection.execute(
+      "UPDATE users SET password = ? WHERE id = ? AND role = 'admin'",
+      [hashedPassword, resetToken.userId]
+    );
+
+    if (result.affectedRows === 0) {
+      await connection.rollback();
+      return res.status(400).json({ message: "Admin user not found" });
+    }
+
+    // Remove the used token
+    const tokenIndex = passwordResetTokens.indexOf(resetToken);
+    passwordResetTokens.splice(tokenIndex, 1);
+
+    await connection.commit();
+
+    console.log("✅ Admin password reset for user ID:", resetToken.userId);
+
+    res.json({ message: "Admin password reset successfully" });
+  } catch (error) {
+    await connection.rollback();
+    console.error("Admin reset password error:", error);
+    res.status(500).json({ message: "Failed to reset admin password" });
+  } finally {
+    connection.release();
+  }
 });
 
 // 404 handler

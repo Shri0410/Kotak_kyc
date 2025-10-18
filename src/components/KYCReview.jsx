@@ -347,9 +347,6 @@ const KYCReview = () => {
         </div>
       </header>
 
-      {/* Debug Info */}
-      <DebugInfo />
-
       {/* Main Content */}
       <main className="kyc-review-main">
         {error && (

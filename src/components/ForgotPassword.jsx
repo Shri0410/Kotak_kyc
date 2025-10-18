@@ -67,16 +67,6 @@ const ForgotPassword = () => {
             </Link>
           </p>
         </div>
-
-        {/* Additional Help Section */}
-        <div className="help-section">
-          <h3>Didn't receive the email?</h3>
-          <ul>
-            <li>Check your spam folder</li>
-            <li>Make sure you entered the correct email address</li>
-            <li>Wait a few minutes and try again</li>
-          </ul>
-        </div>
       </div>
     </div>
   );

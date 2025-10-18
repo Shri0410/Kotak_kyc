@@ -28,7 +28,7 @@
 }
 
 .kyc-header-content h1 {
-  background: linear-gradient(135deg, #1e3a8a 0%, #3730a3 100%);
+  background: #222;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -651,7 +651,7 @@
 
 .kyc-tab.active {
   background: white;
-  color: #1e3a8a;
+  color: #ed1c24;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
@@ -667,8 +667,8 @@
 }
 
 .kyc-tab.active .tab-count {
-  background: #1e3a8a;
-  color: white;
+  background: rgba(237, 28, 35, 0.258);
+  color: #222;
 }
 
 /* Document Thumbnail Styles */
